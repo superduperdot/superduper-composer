@@ -1,0 +1,5 @@
+# Encryption key for credentials stored in D1 (generate: openssl rand -hex 32)
+ENCRYPTION_KEY=
+
+# Environment: "testnet" or "mainnet"
+BRALE_ENVIRONMENT=mainnet

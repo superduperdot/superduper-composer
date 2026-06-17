@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next.js
+.next/
+out/
+
+# cloudflare
+.wrangler/
+.open-next/
+
+# env files
+.env
+.env.local
+.dev.vars
+
+# misc
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+.token-cache.json

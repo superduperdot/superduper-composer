@@ -1,0 +1,25 @@
+name = "superduper-composer"
+compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2024-09-23"
+
+[placement]
+mode = "smart"
+
+[assets]
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "composer-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "drizzle"
+
+[[kv_namespaces]]
+binding = "NEXT_INC_CACHE_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+BRALE_ENVIRONMENT = "mainnet"
+
+# Secrets (set via `wrangler secret put`):
+# - ENCRYPTION_KEY

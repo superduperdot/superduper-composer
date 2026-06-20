@@ -16,10 +16,41 @@ migrations_dir = "drizzle"
 
 [[kv_namespaces]]
 binding = "NEXT_INC_CACHE_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "YOUR_KV_NAMESPACE_ID" # Create with: wrangler kv namespace create NEXT_INC_CACHE_KV
 
 [vars]
 BRALE_ENVIRONMENT = "mainnet"
 
 # Secrets (set via `wrangler secret put`):
 # - ENCRYPTION_KEY
+
+# ── Cloudflare Workflows (WS8-A) ─────────────────────────────────────
+# Uncomment when ComposerEngine class is implemented and deployed:
+# [[workflows]]
+# name = "composer-engine"
+# binding = "COMPOSER_ENGINE"
+# class_name = "ComposerEngine"
+# script_name = "superduper-composer"
+
+# ── Queue bindings (WS8-B) ───────────────────────────────────────────
+# Uncomment when queue is created via `wrangler queues create workflow-triggers`:
+# [[queues.producers]]
+# queue = "workflow-triggers"
+# binding = "TRIGGER_QUEUE"
+#
+# [[queues.consumers]]
+# queue = "workflow-triggers"
+# max_batch_size = 1
+# max_retries = 3
+# dead_letter_queue = "workflow-triggers-dlq"
+
+# ── Cron triggers (WS8-C) ────────────────────────────────────────────
+# Uncomment when scheduled workflows are deployed:
+# [triggers]
+# crons = ["*/1 * * * *"]
+
+# ── Service bindings (WS8-D) ─────────────────────────────────────────
+# Uncomment when deployed to Cloudflare Workers:
+# [[services]]
+# binding = "WORKER_SELF_REFERENCE"
+# service = "superduper-composer"

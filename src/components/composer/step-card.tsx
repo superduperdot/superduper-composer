@@ -14,9 +14,9 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-export type StepType = "WHEN" | "IF" | "WAIT" | "SWAP" | "SEND" | "SPLIT" | "APPROVE" | "NOTIFY" | "LOG";
+export type StepType = "WHEN" | "IF" | "WAIT" | "SWAP" | "SEND" | "SPLIT" | "APPROVE" | "NOTIFY" | "LOG" | (string & {});
 
-const stepMeta: Record<StepType, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string; label: string }> = {
+const stepMeta: Record<string, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string; label: string }> = {
   WHEN:    { icon: Zap,            color: "text-blue-400",   bg: "bg-blue-400/10 border-blue-400/20",    label: "Trigger" },
   IF:      { icon: GitBranch,      color: "text-yellow-400", bg: "bg-yellow-400/10 border-yellow-400/20", label: "Condition" },
   WAIT:    { icon: Clock,          color: "text-text-3",     bg: "bg-surface border-border",              label: "Wait" },
@@ -26,7 +26,16 @@ const stepMeta: Record<StepType, { icon: React.ComponentType<{ className?: strin
   APPROVE: { icon: ShieldCheck,    color: "text-orange-400", bg: "bg-orange-400/10 border-orange-400/20",  label: "Approval" },
   NOTIFY:  { icon: BellRing,       color: "text-purple-400", bg: "bg-purple-400/10 border-purple-400/20",  label: "Notify" },
   LOG:     { icon: FileText,       color: "text-text-3",     bg: "bg-surface border-border",               label: "Log" },
+  // Engine-level step type aliases
+  "noop.log":        { icon: FileText,       color: "text-text-3",     bg: "bg-surface border-border",               label: "Log" },
+  "condition":       { icon: GitBranch,      color: "text-yellow-400", bg: "bg-yellow-400/10 border-yellow-400/20", label: "Condition" },
+  "brale.transfer":  { icon: Send,           color: "text-accent",     bg: "bg-accent-muted border-accent/20",      label: "Transfer" },
+  "brale.swap":      { icon: ArrowRightLeft, color: "text-accent",     bg: "bg-accent-muted border-accent/20",      label: "Swap" },
+  "wait":            { icon: Clock,          color: "text-text-3",     bg: "bg-surface border-border",              label: "Wait" },
+  "notify.webhook":  { icon: BellRing,       color: "text-purple-400", bg: "bg-purple-400/10 border-purple-400/20",  label: "Notify" },
 };
+
+const fallbackMeta = { icon: Zap, color: "text-text-3", bg: "bg-surface border-border", label: "Step" };
 
 interface StepCardProps {
   type: StepType;
@@ -39,7 +48,7 @@ interface StepCardProps {
 }
 
 export function StepCard({ type, label, description, selected, onClick, stepNumber, errors }: StepCardProps) {
-  const meta = stepMeta[type];
+  const meta = stepMeta[type] ?? fallbackMeta;
   const Icon = meta.icon;
   const hasErrors = errors && errors.length > 0;
 

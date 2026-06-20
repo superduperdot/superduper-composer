@@ -1,11 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getDb } from "@/lib/db";
 import { depositAccounts } from "@/lib/db/schema";
+import { requireAuth } from "@/lib/auth/middleware";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const { env } = await getCloudflareContext({ async: true });
+    const authError = await requireAuth(req, env.DB);
+    if (authError) return authError;
     const db = getDb(env.DB);
     const rows = await db.select().from(depositAccounts);
     return NextResponse.json({
@@ -17,7 +20,10 @@ export async function GET() {
         connectionId: d.connectionId,
       })),
     });
-  } catch {
-    return NextResponse.json({ depositAccounts: [] });
+  } catch (e) {
+    return NextResponse.json(
+      { depositAccounts: [], error: "Failed to load deposit accounts" },
+      { status: 500 },
+    );
   }
 }

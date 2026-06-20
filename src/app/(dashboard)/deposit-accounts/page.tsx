@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Header } from "@/components/layout/header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,44 +9,55 @@ import { Button } from "@/components/ui/button";
 import { type MockDepositAccount } from "@/lib/mock-data";
 import { Landmark, Plus } from "lucide-react";
 
-const statusVariant = {
-  active: "success" as const,
-  pending: "warning" as const,
-  disabled: "secondary" as const,
+const statusVariant: Record<string, "success" | "warning" | "secondary" | "default"> = {
+  active: "success",
+  pending: "warning",
+  disabled: "secondary",
+  archived: "secondary",
 };
 
 export default function DepositAccountsPage() {
+  const router = useRouter();
   const [accounts, setAccounts] = useState<MockDepositAccount[]>([]);
+  const [hasConnections, setHasConnections] = useState(false);
 
   useEffect(() => {
     fetch("/api/automations")
       .then((r) => r.json())
       .then((d) => setAccounts(d.depositAccounts ?? []))
       .catch(() => {});
+
+    fetch("/api/accounts")
+      .then((r) => r.json())
+      .then((d) => setHasConnections((d.connections ?? []).length > 0))
+      .catch(() => {});
   }, []);
 
   return (
     <>
-      <Header title="Deposit Accounts" />
-      <div className="p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold text-text-1">Deposit Accounts</h2>
-            <p className="text-sm text-text-2 mt-1">Brale Automation deposit accounts.</p>
-          </div>
-          <Button>
+      <Header
+        title="Automations"
+        description="Manage your Brale automations for receiving and routing funds."
+        actions={
+          <Button
+            disabled={!hasConnections}
+            title={hasConnections ? "Create a new automation" : "Configure a connection first in Settings > Connections"}
+            onClick={() => hasConnections && router.push("/settings/connections")}
+          >
             <Plus className="h-4 w-4" />
-            New Deposit Account
+            New Automation
           </Button>
-        </div>
+        }
+      />
+      <div className="p-6 space-y-6">
 
         {accounts.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-16">
               <Landmark className="h-10 w-10 text-text-3 mb-3" />
-              <p className="text-sm font-medium text-text-2">No deposit accounts</p>
+              <p className="text-sm font-medium text-text-2">No automations</p>
               <p className="text-xs text-text-3 mt-1 max-w-xs text-center">
-                Create a deposit account to receive funds and trigger automated workflows.
+                Create an automation to receive funds and trigger automated workflows.
               </p>
             </CardContent>
           </Card>
@@ -53,14 +65,15 @@ export default function DepositAccountsPage() {
           <Card>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
+                <caption className="sr-only">Automations</caption>
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Name</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Account Number</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Routing Number</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Value Type</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Status</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Linked Workflow</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Name</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Account Number</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Routing Number</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Value Type</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Status</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Linked Workflow</th>
                   </tr>
                 </thead>
                 <tbody>

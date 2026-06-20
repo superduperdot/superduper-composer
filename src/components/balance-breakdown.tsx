@@ -58,6 +58,7 @@ function ValueTypeRow({ group }: { group: GroupedBalance }) {
       <button
         onClick={() => hasMultiple && setOpen(!open)}
         className={`flex w-full items-center justify-between px-3 py-2 transition-colors ${hasMultiple ? "hover:bg-surface cursor-pointer" : "cursor-default"}`}
+        aria-expanded={hasMultiple ? open : undefined}
       >
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-text-1">{group.valueType}</span>

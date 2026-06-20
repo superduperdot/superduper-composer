@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { generateId } from "@/lib/utils";
 import { executeWorkflow, type StepRunner } from "@/lib/workflow/engine";
 import { writeAuditLog } from "@/lib/db/queries";
+import { requireAuth } from "@/lib/auth/middleware";
 
 /**
  * POST /api/workflows/[id]/test-run
@@ -19,6 +20,8 @@ export async function POST(
 ) {
   const { id } = await params;
   const { env } = await getCloudflareContext({ async: true });
+  const authError = await requireAuth(req, env.DB);
+  if (authError) return authError;
   const db = getDb(env.DB);
 
   const [wf] = await db.select().from(workflows).where(eq(workflows.id, id)).limit(1);
@@ -86,7 +89,7 @@ export async function POST(
       runId,
       status: run?.status ?? "failed",
       error: message,
-    });
+    }, { status: 500 });
   }
 }
 

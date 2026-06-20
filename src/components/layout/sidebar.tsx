@@ -11,6 +11,7 @@ import {
   Wallet,
   Building2,
   Landmark,
+  ArrowLeftRight,
   Activity,
   Link as LinkIcon,
   Bell,
@@ -25,7 +26,8 @@ const mainNav = [
   { label: "Templates", href: "/templates", icon: BookTemplate },
   { label: "Addresses", href: "/wallets", icon: Wallet },
   { label: "Bank Accounts", href: "/bank-accounts", icon: Building2 },
-  { label: "Deposit Accounts", href: "/deposit-accounts", icon: Landmark },
+  { label: "Automations", href: "/deposit-accounts", icon: Landmark },
+  { label: "Transfers", href: "/transfers", icon: ArrowLeftRight },
   { label: "Runs", href: "/runs", icon: Activity },
 ];
 
@@ -50,6 +52,7 @@ export function Sidebar() {
         size="icon"
         className="fixed top-3 left-3 z-50 lg:hidden"
         onClick={() => setOpen(!open)}
+        aria-label={open ? "Close menu" : "Open menu"}
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </Button>
@@ -122,7 +125,8 @@ export function Sidebar() {
         </nav>
 
         <div className="border-t border-border px-5 py-3">
-          <p className="text-xs text-text-3">Super Duper Composer</p>
+          <p className="text-[11px] font-medium text-text-3 tracking-wide">Super Duper Composer</p>
+          <p className="text-[10px] text-text-3/60 mt-0.5">MIT License</p>
         </div>
       </aside>
     </>

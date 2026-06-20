@@ -71,13 +71,13 @@ export function Canvas({ steps, selectedStepId, onSelectStep, onAddStepAt, onDel
                 errors={stepErrors?.get(step.id)}
               />
               {/* Step actions — visible on hover, positioned inside the card's top-right */}
-              <div className="absolute right-2 top-2 opacity-0 group-hover/step:opacity-100 transition-opacity flex gap-0.5">
+              <div className="absolute right-2 top-2 opacity-0 group-hover/step:opacity-100 focus-within:opacity-100 transition-opacity flex gap-0.5">
                 {index > 0 && (
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onMoveStep(step.id, "up"); }}
                     className="flex h-6 w-6 items-center justify-center rounded text-text-3 hover:text-text-1 hover:bg-surface-raised/80 transition-colors"
-                    title="Move up"
+                    aria-label="Move step up"
                   >
                     <ChevronUp className="h-3.5 w-3.5" />
                   </button>
@@ -87,7 +87,7 @@ export function Canvas({ steps, selectedStepId, onSelectStep, onAddStepAt, onDel
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onMoveStep(step.id, "down"); }}
                     className="flex h-6 w-6 items-center justify-center rounded text-text-3 hover:text-text-1 hover:bg-surface-raised/80 transition-colors"
-                    title="Move down"
+                    aria-label="Move step down"
                   >
                     <ChevronDown className="h-3.5 w-3.5" />
                   </button>
@@ -96,7 +96,7 @@ export function Canvas({ steps, selectedStepId, onSelectStep, onAddStepAt, onDel
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onDeleteStep(step.id); }}
                   className="flex h-6 w-6 items-center justify-center rounded text-text-3 hover:text-error hover:bg-error/10 transition-colors"
-                  title="Delete step"
+                  aria-label="Delete step"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

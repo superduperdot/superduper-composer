@@ -2,6 +2,8 @@
 
 IFTTT/Zapier-style workflow automation for the [Brale API](https://docs.brale.xyz). Deploy on Cloudflare, compose workflows for money movement — swaps, payouts, transfers, balance management, and more.
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 ## Quick Start
 
 ```bash
@@ -19,8 +21,21 @@ Open [http://localhost:3001](http://localhost:3001) and complete the setup flow 
 - **Next.js 16** App Router on Cloudflare Workers via `@opennextjs/cloudflare`
 - **Cloudflare D1** for persistence (Drizzle ORM)
 - **Cloudflare Workflows V2** for durable execution
+- **Cloudflare Queues** for trigger fan-out
 - **Brale API** for stablecoin operations (transfers, swaps, payouts)
 - **React 19** + **Tailwind CSS v4** + **shadcn/ui** components
+
+## Features
+
+- **Visual Workflow Editor** — three-panel composer with drag-and-drop step building, real-time validation, and test-run execution
+- **11 Pre-built Templates** — auto payout, auto swap, split settlement, treasury sweep, and more
+- **Step Inheritance** — downstream steps auto-inherit connection, wallet, chain, and value type from upstream context
+- **Environment Scoping** — testnet and mainnet keys are isolated; UI filters wallets, chains, and value types accordingly
+- **Transfer History** — locally cached transfers with Brale deep-links and Composer workflow attribution
+- **Webhook Triggers** — receive Brale webhook events to trigger workflows automatically
+- **Cron Scheduling** — schedule workflows on any cron expression
+- **Approval Gates** — pause execution for manual human approval before proceeding
+- **Security Hardened** — HMAC webhook verification, encrypted API keys, session-based auth, strict dev bypass rules
 
 ## Key Concepts
 
@@ -97,17 +112,29 @@ The composer validates workflows in real-time:
 
 ## Testing
 
-Two test suites validate the engine against real Brale testnet APIs:
+### Unit & Integration Tests
 
 ```bash
-# Test all 11 templates + bonus complex workflow (13 tests)
-bash scripts/test-templates.sh
+pnpm test
+```
 
-# Test individual step types and configurations (12 tests)
-bash scripts/test-workflows.sh
+194 tests covering engine execution, config-bridge translation, validation, triggers, condition evaluation, split math, idempotency, crypto, auth, API routes, webhooks, and template configurations.
+
+### Shell Integration Tests
+
+```bash
+# Requires the app running on localhost:3001 with a valid testnet connection
+bash scripts/test-templates.sh    # 13 tests — all 11 templates + bonus
+bash scripts/test-workflows.sh    # 12 tests — individual step types
 ```
 
 Both suites create real workflows, configure them with testnet IDs, execute via the `/api/workflows/[id]/test-run` endpoint, and verify status + detailed event logs.
+
+### Type Checking
+
+```bash
+npx tsc --noEmit    # 0 errors
+```
 
 ## Deploy to Cloudflare
 
@@ -130,13 +157,18 @@ src/
 ├── app/
 │   ├── (auth)/                    # Login + setup flows
 │   ├── (dashboard)/               # Main app pages
-│   │   ├── workflows/[id]/        # Visual workflow editor
+│   │   ├── overview/              # Dashboard overview
+│   │   ├── workflows/             # Workflow list + editor + templates
 │   │   ├── wallets/               # Wallet address management
+│   │   ├── transfers/             # Transfer history (locally cached)
 │   │   ├── runs/                  # Workflow run history
-│   │   └── ...
+│   │   ├── bank-accounts/         # Bank account listing
+│   │   ├── deposit-accounts/      # Automations (Brale deposit accounts)
+│   │   └── settings/              # Connections + notifications
 │   └── api/                       # API routes
 │       ├── workflows/             # CRUD + test-run + activate
-│       ├── webhooks/              # Brale webhook receiver
+│       ├── webhooks/              # Brale webhook receiver (HMAC verified)
+│       ├── transfers/             # Transfer cache + sync
 │       ├── resources/             # Wallet/bank/deposit lookups
 │       └── accounts/              # Connection management + sync
 ├── components/
@@ -147,6 +179,7 @@ src/
 │   │   ├── step-palette.tsx       # Left panel step picker
 │   │   ├── workflow-header.tsx    # Header with readiness indicator
 │   │   └── run-drawer.tsx         # Test run output drawer
+│   ├── layout/                    # Header + sidebar
 │   └── ui/                        # shadcn/ui primitives
 ├── lib/
 │   ├── brale/                     # Brale API client + sync + resolution
@@ -160,8 +193,12 @@ src/
 │   │   └── types.ts               # Type definitions
 │   ├── db/                        # Drizzle schema + queries
 │   └── auth/                      # Session + crypto
-└── workflows/
-    └── composer-engine.ts         # Cloudflare Workflow binding
+├── workflows/
+│   └── composer-engine.ts         # Cloudflare Workflow V2 binding
+├── scheduled/
+│   └── cron-handler.ts            # Cron trigger handler
+└── queues/
+    └── trigger-consumer.ts        # Queue consumer for triggers
 scripts/
 ├── test-templates.sh              # Template test suite (13 tests)
 └── test-workflows.sh              # Step-type test suite (12 tests)

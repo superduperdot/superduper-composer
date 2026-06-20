@@ -3,7 +3,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getDb } from "@/lib/db";
 import { getConfig, setConfig, writeAuditLog } from "@/lib/db/queries";
 import { hashPassphrase, encrypt } from "@/lib/auth/crypto";
-import { createSession } from "@/lib/auth/sessions";
+import { createSession, makeSessionCookie } from "@/lib/auth/sessions";
 import { BraleAuthManager } from "@/lib/brale/auth";
 import { BraleApiClient } from "@/lib/brale/client";
 import { syncConnection } from "@/lib/brale/sync";
@@ -117,5 +117,7 @@ export async function POST(request: Request) {
     ipAddress: ip,
   });
 
-  return NextResponse.json({ ok: true, token, connectionId });
+  const response = NextResponse.json({ ok: true, connectionId });
+  response.headers.set("Set-Cookie", makeSessionCookie(token));
+  return response;
 }

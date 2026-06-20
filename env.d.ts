@@ -7,6 +7,10 @@ declare global {
     DB: D1Database;
     ENCRYPTION_KEY: string;
     BRALE_ENVIRONMENT: string;
+    COMPOSER_ENGINE: Workflow;
+    TRIGGER_QUEUE: Queue;
+    NEXT_INC_CACHE_KV: KVNamespace;
+    WORKER_SELF_REFERENCE: Fetcher;
   }
 }
 

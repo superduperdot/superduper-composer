@@ -8,6 +8,8 @@ import { eq } from "drizzle-orm";
 import { generateId } from "@/lib/utils";
 import { writeAuditLog } from "@/lib/db/queries";
 import { matchWebhookTriggers, isDuplicateEvent } from "@/lib/workflow/triggers";
+import { createClientForConnection } from "@/lib/brale/client";
+import { persistTransfer } from "@/lib/brale/persist-transfer";
 
 export async function POST(
   request: Request,
@@ -30,10 +32,14 @@ export async function POST(
     return NextResponse.json({ error: "Unknown account" }, { status: 404 });
   }
 
-  const isDevSimulation = request.headers.get("x-composer-test") === "true"
+  const isDevBypass = process.env.NODE_ENV === "development"
+    && request.headers.get("x-composer-test") === "true"
     && new URL(request.url).hostname === "localhost";
 
-  if (conn.webhookSecretEnc && !isDevSimulation) {
+  if (!isDevBypass) {
+    if (!conn.webhookSecretEnc) {
+      return NextResponse.json({ error: "Webhook not configured" }, { status: 403 });
+    }
     const secret = await decrypt(conn.webhookSecretEnc, env.ENCRYPTION_KEY);
     const valid = await verifyWebhookSignature(body, signature, secret);
     if (!valid) {
@@ -59,6 +65,20 @@ export async function POST(
     detail: `${event.event_type} from ${accountId}`,
   });
 
+  // Update local transfer cache for transfer status events
+  if (event.event_type === "transfer.completed" || event.event_type === "transfer.failed") {
+    const transferId = (event.data as Record<string, unknown>)?.id as string | undefined;
+    if (transferId) {
+      try {
+        const { client } = await createClientForConnection(db, conn.id, env.ENCRYPTION_KEY);
+        const updated = await client.getTransfer(accountId, transferId);
+        await persistTransfer(db, updated, conn.id, accountId);
+      } catch {
+        // Non-fatal: cache update failure shouldn't block webhook processing
+      }
+    }
+  }
+
   // Match against active workflow triggers
   const matches = await matchWebhookTriggers(db, event.event_type, event.data ?? {});
 
@@ -76,7 +96,34 @@ export async function POST(
       startedAt: now,
     });
 
-    // TODO: Trigger Cloudflare Workflow instance via env.COMPOSER_ENGINE.create()
+    const triggerPayload = event.data ?? {};
+
+    if (env.TRIGGER_QUEUE) {
+      await env.TRIGGER_QUEUE.send({
+        runId,
+        workflowId: match.workflowId,
+        versionId: match.versionId,
+        triggerPayload,
+      });
+    } else if (env.COMPOSER_ENGINE) {
+      try {
+        const instance = await env.COMPOSER_ENGINE.create({
+          id: runId,
+          params: {
+            workflowId: match.workflowId,
+            versionId: match.versionId,
+            runId,
+            triggerPayload,
+          },
+        });
+        await db
+          .update(workflowRuns)
+          .set({ cfWorkflowInstanceId: instance.id })
+          .where(eq(workflowRuns.id, runId));
+      } catch (e) {
+        console.error("Failed to start workflow:", e);
+      }
+    }
   }
 
   return NextResponse.json({ ok: true, matched: matches.length });

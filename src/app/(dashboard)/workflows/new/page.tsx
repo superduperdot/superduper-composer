@@ -34,6 +34,14 @@ export default function NewWorkflowPage() {
     setCreating(true);
     const tpl = mockTemplates.find((t) => t.id === templateId);
     try {
+      const uiSteps = tpl?.steps.map((s) => ({
+        id: s.id,
+        type: s.type,
+        label: s.label,
+        description: s.description,
+        config: { ...s.config },
+      })) ?? [];
+
       const res = await fetch("/api/workflows", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -43,13 +51,9 @@ export default function NewWorkflowPage() {
           definition: {
             version: 1,
             trigger: null,
-            steps: tpl?.steps.map((s) => ({
-              id: s.id,
-              type: s.type.toLowerCase(),
-              label: s.label,
-              description: s.description,
-            })) ?? [],
+            steps: [],
             guardrails: {},
+            uiSteps,
           },
         }),
       });
@@ -65,14 +69,8 @@ export default function NewWorkflowPage() {
 
   return (
     <>
-      <Header title="New Workflow" />
+      <Header title="New Workflow" description="Start from scratch or pick a template to customize." />
       <div className="p-6 space-y-6">
-        <div>
-          <h2 className="text-xl font-semibold text-text-1">Create a Workflow</h2>
-          <p className="text-sm text-text-2 mt-1">
-            Start from scratch or pick a template to customize.
-          </p>
-        </div>
 
         {/* Start from scratch hero */}
         <Card className="border-accent/30 bg-gradient-to-br from-accent/5 to-transparent">

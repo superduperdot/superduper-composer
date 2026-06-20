@@ -10,43 +10,22 @@
  * - waitForEvent for approval gates
  */
 
+import { WorkflowEntrypoint } from "cloudflare:workers";
+import type { WorkflowEvent, WorkflowStep } from "cloudflare:workers";
 import {
   executeWorkflow,
   type EnginePayload,
+  type EngineEnv,
   type StepRunner,
 } from "@/lib/workflow/engine";
 
-// WorkflowEntrypoint is available as a global in the Cloudflare Workers runtime
-// when using Workflows V2. The types come from wrangler/cloudflare-workers-types.
-
-interface WorkflowEvent<T = unknown> {
-  payload: T;
-  timestamp: Date;
-  id: string;
-}
-
-interface WorkflowStep {
-  do<T>(name: string, callback: () => Promise<T>): Promise<T>;
-  do<T>(name: string, config: { retries?: { limit: number; backoff: string; delay?: string } }, callback: () => Promise<T>): Promise<T>;
-  sleep(name: string, duration: string): Promise<void>;
-  sleepUntil(name: string, timestamp: Date | string): Promise<void>;
-  waitForEvent(name: string, options: { type: string; timeout: string | number }): Promise<unknown>;
-}
-
-interface Env {
-  DB: CloudflareEnv["DB"];
-  ENCRYPTION_KEY: string;
-  COMPOSER_ENGINE: unknown;
-}
-
-export class ComposerEngine {
-  private env: Env;
-
-  constructor(env: Env) {
-    this.env = env;
-  }
-
+export class ComposerEngine extends WorkflowEntrypoint<CloudflareEnv, EnginePayload> {
   async run(event: WorkflowEvent<EnginePayload>, step: WorkflowStep): Promise<void> {
+    const engineEnv: EngineEnv = {
+      DB: this.env.DB,
+      ENCRYPTION_KEY: this.env.ENCRYPTION_KEY,
+    };
+
     const adapter: StepRunner = {
       doStep: async <T>(name: string, fn: () => Promise<T>, opts?: { retries?: { limit: number; backoff: string } }): Promise<T> => {
         if (opts?.retries) {
@@ -62,6 +41,6 @@ export class ComposerEngine {
       },
     };
 
-    await executeWorkflow(event.payload, this.env, adapter);
+    await executeWorkflow(event.payload, engineEnv, adapter);
   }
 }

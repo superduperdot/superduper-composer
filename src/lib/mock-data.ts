@@ -131,10 +131,10 @@ export const mockTemplates: MockTemplate[] = [
     category: "Payout",
     triggerType: "Wallet Received Funds",
     steps: [
-      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: {} },
-      { id: "s2", type: "IF", label: "Asset check", description: "If asset matches target", config: {} },
-      { id: "s3", type: "SEND", label: "Send payout", description: "Send via RTP (fallback ACH)", config: {} },
-      { id: "s4", type: "NOTIFY", label: "Notify", description: "Send webhook notification", config: {} },
+      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: { triggerType: "wallet_received" } },
+      { id: "s2", type: "IF", label: "Asset check", description: "If asset matches target", config: { field: "valueType", operator: "eq", value: "USDC" } },
+      { id: "s3", type: "SEND", label: "Send payout", description: "Send via RTP (fallback ACH)", config: { destinationType: "bank" } },
+      { id: "s4", type: "NOTIFY", label: "Notify", description: "Send webhook notification", config: { notifyType: "webhook" } },
     ],
   },
   {
@@ -144,9 +144,9 @@ export const mockTemplates: MockTemplate[] = [
     category: "Swap",
     triggerType: "Wallet Received Funds",
     steps: [
-      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: {} },
+      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: { triggerType: "wallet_received" } },
       { id: "s2", type: "SWAP", label: "Swap", description: "Swap to target value type", config: {} },
-      { id: "s3", type: "NOTIFY", label: "Notify", description: "Send notification", config: {} },
+      { id: "s3", type: "NOTIFY", label: "Notify", description: "Send notification", config: { notifyType: "webhook" } },
     ],
   },
   {
@@ -156,11 +156,11 @@ export const mockTemplates: MockTemplate[] = [
     category: "Payout",
     triggerType: "Wallet Received Funds",
     steps: [
-      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: {} },
-      { id: "s2", type: "IF", label: "Check asset", description: "If not target asset", config: {} },
+      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: { triggerType: "wallet_received" } },
+      { id: "s2", type: "IF", label: "Check asset", description: "If not target asset", config: { field: "valueType", operator: "neq", value: "USDC" } },
       { id: "s3", type: "SWAP", label: "Swap", description: "Swap to target value type", config: {} },
-      { id: "s4", type: "SEND", label: "Payout", description: "Send via RTP to bank", config: {} },
-      { id: "s5", type: "NOTIFY", label: "Notify", description: "Send notification", config: {} },
+      { id: "s4", type: "SEND", label: "Payout", description: "Send via RTP to bank", config: { destinationType: "bank" } },
+      { id: "s5", type: "NOTIFY", label: "Notify", description: "Send notification", config: { notifyType: "webhook" } },
     ],
   },
   {
@@ -170,9 +170,9 @@ export const mockTemplates: MockTemplate[] = [
     category: "Settlement",
     triggerType: "Wallet Received Funds",
     steps: [
-      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: {} },
-      { id: "s2", type: "SPLIT", label: "Split", description: "Split 70/30 to wallet and bank", config: {} },
-      { id: "s3", type: "NOTIFY", label: "Notify", description: "Send settlement summary", config: {} },
+      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: { triggerType: "wallet_received" } },
+      { id: "s2", type: "SPLIT", label: "Split", description: "Split across destinations by percentage", config: { splits: [{ percentage: 70, label: "Primary" }, { percentage: 30, label: "Secondary" }] } },
+      { id: "s3", type: "NOTIFY", label: "Notify", description: "Send settlement summary", config: { notifyType: "webhook" } },
     ],
   },
   {
@@ -182,9 +182,9 @@ export const mockTemplates: MockTemplate[] = [
     category: "Treasury",
     triggerType: "Scheduled",
     steps: [
-      { id: "s1", type: "WHEN", label: "Daily at 5pm", description: "Every day at 5:00 PM", config: {} },
-      { id: "s2", type: "IF", label: "Balance check", description: "If balance above threshold", config: {} },
-      { id: "s3", type: "SEND", label: "Sweep", description: "Send excess to treasury", config: {} },
+      { id: "s1", type: "WHEN", label: "Daily at 5pm", description: "Every day at 5:00 PM", config: { triggerType: "schedule", cron: "0 17 * * *" } },
+      { id: "s2", type: "IF", label: "Balance check", description: "If balance above threshold", config: { field: "walletBalance", operator: "gt", value: "1000" } },
+      { id: "s3", type: "SEND", label: "Sweep", description: "Send excess to treasury wallet", config: { destinationType: "wallet" } },
     ],
   },
   {
@@ -194,10 +194,10 @@ export const mockTemplates: MockTemplate[] = [
     category: "Compliance",
     triggerType: "Wallet Received Funds",
     steps: [
-      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: {} },
-      { id: "s2", type: "IF", label: "Amount check", description: "If amount > threshold", config: {} },
-      { id: "s3", type: "APPROVE", label: "Require approval", description: "Send approval request", config: {} },
-      { id: "s4", type: "SEND", label: "Send", description: "Process the transfer", config: {} },
+      { id: "s1", type: "WHEN", label: "Funds received", description: "When wallet receives funds", config: { triggerType: "wallet_received" } },
+      { id: "s2", type: "IF", label: "Amount check", description: "If amount exceeds threshold", config: { field: "amount", operator: "gt", value: "500" } },
+      { id: "s3", type: "APPROVE", label: "Require approval", description: "Wait for manual approval", config: { message: "Transfer exceeds $500 — approve to proceed.", timeout: "24", timeoutUnit: "hours" } },
+      { id: "s4", type: "SEND", label: "Send", description: "Process the approved transfer", config: { destinationType: "wallet" } },
     ],
   },
 ];

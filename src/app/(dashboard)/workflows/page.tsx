@@ -34,11 +34,11 @@ function WorkflowList({ workflows }: { workflows: MockWorkflow[] }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {workflows.map((wf) => (
         <Link key={wf.id} href={`/workflows/${wf.id}`}>
-          <Card className="transition-colors hover:bg-surface-raised/80 cursor-pointer">
-            <CardContent className="flex items-center justify-between p-4">
+          <Card className="transition-all duration-150 hover:bg-surface-raised/80 hover:shadow-[var(--shadow-md)] cursor-pointer">
+            <CardContent className="flex items-center justify-between px-5 py-4">
               <div className="flex items-center gap-4">
                 <div className="rounded-[var(--radius-md)] bg-accent-muted p-2">
                   <GitBranch className="h-4 w-4 text-accent" />
@@ -53,7 +53,7 @@ function WorkflowList({ workflows }: { workflows: MockWorkflow[] }) {
                   <p className="text-xs text-text-3">
                     {wf.lastRunAt ? timeAgo(wf.lastRunAt) : "Never run"}
                   </p>
-                  <p className="text-xs text-text-3">{wf.runCount} runs</p>
+                  <p className="text-xs text-text-3">{wf.runCount} {wf.runCount === 1 ? "run" : "runs"}</p>
                 </div>
                 <Badge variant={statusVariant[wf.status]}>{wf.status}</Badge>
               </div>
@@ -65,35 +65,54 @@ function WorkflowList({ workflows }: { workflows: MockWorkflow[] }) {
   );
 }
 
+function WorkflowListSkeleton() {
+  return (
+    <div className="space-y-3">
+      {[1, 2, 3, 4].map((i) => (
+        <Card key={i}>
+          <CardContent className="flex items-center justify-between px-5 py-4">
+            <div className="flex items-center gap-4">
+              <div className="h-8 w-8 animate-pulse rounded-[var(--radius-md)] bg-surface-raised" />
+              <div className="space-y-1.5">
+                <div className="h-4 w-32 animate-pulse rounded bg-surface-raised" />
+                <div className="h-3 w-48 animate-pulse rounded bg-surface-raised" />
+              </div>
+            </div>
+            <div className="h-5 w-14 animate-pulse rounded bg-surface-raised" />
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export default function WorkflowsPage() {
   const [workflows, setWorkflows] = useState<MockWorkflow[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = document.cookie.match(/session=([a-f0-9]+)/)?.[1];
-    fetch("/api/workflows", {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
+    fetch("/api/workflows")
       .then((r) => r.ok ? r.json() : { workflows: [] })
       .then((d) => setWorkflows(d.workflows ?? []))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   return (
     <>
-      <Header title="Workflows" />
-      <div className="p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold text-text-1">Workflows</h2>
-            <p className="text-sm text-text-2 mt-1">Build and manage your automation workflows.</p>
-          </div>
+      <Header
+        title="Workflows"
+        description="Build and manage your automation workflows."
+        actions={
           <Button asChild>
             <Link href="/workflows/new">
               <Plus className="h-4 w-4" />
               New Workflow
             </Link>
           </Button>
-        </div>
+        }
+      />
+      <div className="p-6 space-y-6">
 
         <Tabs defaultValue="all">
           <TabsList>
@@ -103,16 +122,16 @@ export default function WorkflowsPage() {
             <TabsTrigger value="paused">Paused</TabsTrigger>
           </TabsList>
           <TabsContent value="all">
-            <WorkflowList workflows={workflows} />
+            {loading ? <WorkflowListSkeleton /> : <WorkflowList workflows={workflows} />}
           </TabsContent>
           <TabsContent value="active">
-            <WorkflowList workflows={workflows.filter((w) => w.status === "active")} />
+            {loading ? <WorkflowListSkeleton /> : <WorkflowList workflows={workflows.filter((w) => w.status === "active")} />}
           </TabsContent>
           <TabsContent value="draft">
-            <WorkflowList workflows={workflows.filter((w) => w.status === "draft")} />
+            {loading ? <WorkflowListSkeleton /> : <WorkflowList workflows={workflows.filter((w) => w.status === "draft")} />}
           </TabsContent>
           <TabsContent value="paused">
-            <WorkflowList workflows={workflows.filter((w) => w.status === "paused")} />
+            {loading ? <WorkflowListSkeleton /> : <WorkflowList workflows={workflows.filter((w) => w.status === "paused")} />}
           </TabsContent>
         </Tabs>
       </div>

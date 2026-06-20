@@ -42,6 +42,8 @@ export function RunDrawer({ isRunning, steps }: RunDrawerProps) {
         type="button"
         onClick={() => setExpanded(!expanded)}
         className="flex h-10 w-full items-center justify-between px-4 text-sm hover:bg-surface-raised transition-colors"
+        aria-expanded={expanded}
+        aria-label={expanded ? "Collapse test run details" : "Expand test run details"}
       >
         <div className="flex items-center gap-2">
           {isRunning && <Loader2 className="h-3.5 w-3.5 text-accent animate-spin" />}

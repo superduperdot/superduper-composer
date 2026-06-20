@@ -128,7 +128,7 @@ function TriggerConfig({ step, onUpdate, context }: { step: MockStep; onUpdate: 
                   context.wallets
                     .filter((w) => (!step.config.connectionId || w.connectionId === step.config.connectionId) && w.addressType !== "external")
                     .map((w) => (
-                      <SelectItem key={w.id} value={w.id}>
+                      <SelectItem key={w.id} value={w.id} textValue={walletTextValue(w)}>
                         <WalletLabel w={w} />
                       </SelectItem>
                     ))
@@ -192,19 +192,19 @@ function TriggerConfig({ step, onUpdate, context }: { step: MockStep; onUpdate: 
             </Select>
           </div>
           <div className="space-y-2">
-            <Label>Deposit Account</Label>
+            <Label>Automation</Label>
             <Select
               value={(step.config.depositAccountId as string) ?? ""}
               onValueChange={(v) => onUpdate(step.id, { depositAccountId: v })}
             >
-              <SelectTrigger><SelectValue placeholder="Select deposit account" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Select automation" /></SelectTrigger>
               <SelectContent>
                 {context?.depositAccounts?.length ? (
                   context.depositAccounts.map((d) => (
                     <SelectItem key={d.id} value={d.id}>{d.name} ({d.valueType})</SelectItem>
                   ))
                 ) : (
-                  <SelectItem value="__none" disabled>No deposit accounts</SelectItem>
+                  <SelectItem value="__none" disabled>No automations</SelectItem>
                 )}
               </SelectContent>
             </Select>
@@ -235,18 +235,25 @@ function TriggerConfig({ step, onUpdate, context }: { step: MockStep; onUpdate: 
   );
 }
 
-function truncAddr(addr: string | undefined): string {
+function truncAddr(addr: string | undefined, headLen = 6, tailLen = 4): string {
   if (!addr) return "";
-  if (addr.length <= 12) return addr;
-  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+  if (addr.length <= headLen + tailLen + 2) return addr;
+  return `${addr.slice(0, headLen)}…${addr.slice(-tailLen)}`;
+}
+
+function walletTextValue(w: { name: string; chain: string; address?: string }): string {
+  const chainLabel = TRANSFER_TYPES.find((t) => t.id === w.chain)?.name ?? w.chain;
+  if (w.address) return `${chainLabel} · ${truncAddr(w.address, 6, 4)}`;
+  return chainLabel;
 }
 
 function WalletLabel({ w }: { w: { name: string; chain: string; address?: string; braleAddressId?: string } }) {
+  const chainLabel = TRANSFER_TYPES.find((t) => t.id === w.chain)?.name ?? w.chain;
   return (
-    <span className="flex flex-col leading-tight">
-      <span>{w.name} <span className="text-text-3">({w.chain})</span></span>
+    <span className="flex flex-col gap-0.5 py-0.5">
+      <span className="text-sm text-text-1">{chainLabel}</span>
       {w.address && (
-        <span className="text-[10px] font-mono text-text-3">{truncAddr(w.address)}</span>
+        <span className="font-mono text-[11px] text-text-3 leading-none">{truncAddr(w.address, 8, 6)}</span>
       )}
     </span>
   );
@@ -320,7 +327,7 @@ function TransferConfig({ step, onUpdate, context, stepType, inherited }: { step
                     return true;
                   })
                   .map((w) => (
-                    <SelectItem key={w.id} value={w.id}>
+                    <SelectItem key={w.id} value={w.id} textValue={walletTextValue(w)}>
                       <WalletLabel w={w} />
                     </SelectItem>
                   ))
@@ -413,7 +420,7 @@ function TransferConfig({ step, onUpdate, context, stepType, inherited }: { step
                   return true;
                 })
                 .map((w) => (
-                  <SelectItem key={w.id} value={w.id}>
+                  <SelectItem key={w.id} value={w.id} textValue={walletTextValue(w)}>
                     <WalletLabel w={w} />
                   </SelectItem>
                 ))}
@@ -422,31 +429,81 @@ function TransferConfig({ step, onUpdate, context, stepType, inherited }: { step
         </div>
       )}
 
-      {step.config.destinationType === "bank" && (
-        <div className="space-y-2">
-          <Label>Bank Account</Label>
-          <p className="text-xs text-text-3 -mt-1">
-            External offchain address (ACH, Wire, or RTP).
-          </p>
-          <Select
-            value={(step.config.bankAccountId as string) ?? ""}
-            onValueChange={(v) => onUpdate(step.id, { bankAccountId: v })}
-          >
-            <SelectTrigger><SelectValue placeholder="Select bank account" /></SelectTrigger>
-            <SelectContent>
-              {context?.bankAccounts?.length ? (
-                context.bankAccounts
-                  .filter((b) => !step.config.connectionId || b.connectionId === step.config.connectionId)
-                  .map((b) => (
-                    <SelectItem key={b.id} value={b.id}>{b.name} ({b.transferType})</SelectItem>
-                  ))
+      {step.config.destinationType === "bank" && (() => {
+        const offchainTypes = [
+          { id: "rtp_credit", name: "RTP (Real-Time Payments)" },
+          { id: "ach_credit", name: "ACH Credit" },
+          { id: "same_day_ach_credit", name: "Same-Day ACH Credit" },
+          { id: "wire", name: "Wire Transfer" },
+        ];
+        const selectedRail = (step.config.destTransferType as string) || "";
+        const filteredBanks = (context?.bankAccounts ?? [])
+          .filter((b) => {
+            if (step.config.connectionId && b.connectionId !== step.config.connectionId) return false;
+            if (selectedRail && b.transferType !== selectedRail) return false;
+            return true;
+          });
+
+        return (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Payment Rail</Label>
+              <Select
+                value={selectedRail}
+                onValueChange={(v) => onUpdate(step.id, { destTransferType: v, bankAccountId: "" })}
+              >
+                <SelectTrigger><SelectValue placeholder="Select payment rail" /></SelectTrigger>
+                <SelectContent>
+                  {offchainTypes.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Bank Account</Label>
+              {filteredBanks.length > 0 ? (
+                <Select
+                  value={(step.config.bankAccountId as string) ?? ""}
+                  onValueChange={(v) => onUpdate(step.id, { bankAccountId: v })}
+                >
+                  <SelectTrigger><SelectValue placeholder="Select bank account" /></SelectTrigger>
+                  <SelectContent>
+                    {filteredBanks.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>{b.name} ({b.transferType})</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               ) : (
-                <SelectItem value="__none" disabled>No bank accounts</SelectItem>
+                <div className="rounded-[var(--radius-md)] border border-border bg-surface-raised/50 p-3 space-y-2">
+                  <p className="text-xs text-text-2">
+                    No {selectedRail ? offchainTypes.find((t) => t.id === selectedRail)?.name : "bank"} addresses found on this account.
+                  </p>
+                  <p className="text-xs text-text-3">
+                    Add a bank address in{" "}
+                    <a href="https://app.brale.xyz" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                      Brale
+                    </a>
+                    {" "}with the appropriate payment rail, then re-sync your connection.
+                  </p>
+                </div>
               )}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+            </div>
+
+            {selectedRail === "wire" && (
+              <div className="space-y-2">
+                <Label>Wire Memo <span className="text-text-3 font-normal">(optional)</span></Label>
+                <Input
+                  value={(step.config.wireMemo as string) ?? ""}
+                  onChange={(e) => onUpdate(step.id, { wireMemo: e.target.value })}
+                  placeholder="Reference or memo for the wire"
+                />
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {step.config.destinationType === "external" && (
         <div className="space-y-2">
@@ -566,24 +623,89 @@ function TransferConfig({ step, onUpdate, context, stepType, inherited }: { step
   );
 }
 
-function ConditionConfig({ step, onUpdate }: { step: MockStep; onUpdate: StepConfigProps["onUpdate"] }) {
+function ConditionConfig({ step, onUpdate, context }: { step: MockStep; onUpdate: StepConfigProps["onUpdate"]; context?: ComposerContext }) {
+  const field = (step.config.field as string) ?? "";
+  const isBalance = field === "walletBalance";
+  const internalWallets = (context?.wallets ?? []).filter((w) => w.addressType === "internal");
+
   return (
     <div className="space-y-4">
       <div className="space-y-2">
         <Label>Field</Label>
         <Select
-          value={(step.config.field as string) ?? ""}
+          value={field}
           onValueChange={(v) => onUpdate(step.id, { field: v })}
         >
           <SelectTrigger><SelectValue placeholder="Select field" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="amount">Amount</SelectItem>
-            <SelectItem value="valueType">Value Type</SelectItem>
-            <SelectItem value="transferType">Transfer Type</SelectItem>
+            <SelectItem value="amount">Trigger Amount</SelectItem>
+            <SelectItem value="valueType">Trigger Value Type</SelectItem>
+            <SelectItem value="transferType">Trigger Transfer Type</SelectItem>
             <SelectItem value="walletBalance">Wallet Balance</SelectItem>
           </SelectContent>
         </Select>
       </div>
+
+      {isBalance && (
+        <>
+          <div className="space-y-2">
+            <Label>Wallet to Check</Label>
+            <Select
+              value={(step.config.balanceWalletId as string) ?? ""}
+              onValueChange={(v) => {
+                const wallet = internalWallets.find((w) => w.id === v);
+                onUpdate(step.id, {
+                  balanceWalletId: v,
+                  balanceValueType: wallet?.valueTypes?.[0] ?? "USDC",
+                  balanceTransferType: wallet?.transferTypes?.[0] ?? wallet?.chain ?? "",
+                });
+              }}
+            >
+              <SelectTrigger><SelectValue placeholder="Select wallet" /></SelectTrigger>
+              <SelectContent>
+                {internalWallets.length > 0 ? (
+                  internalWallets.map((w) => (
+                    <SelectItem key={w.id} value={w.id} textValue={walletTextValue(w)}>
+                      <WalletLabel w={w} />
+                    </SelectItem>
+                  ))
+                ) : (
+                  <SelectItem value="__none" disabled>No custodial wallets synced</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>Value Type</Label>
+              <Select
+                value={(step.config.balanceValueType as string) ?? ""}
+                onValueChange={(v) => onUpdate(step.id, { balanceValueType: v })}
+              >
+                <SelectTrigger><SelectValue placeholder="e.g. USDC" /></SelectTrigger>
+                <SelectContent>
+                  {VALUE_TYPES.map((v) => (
+                    <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Transfer Type</Label>
+              <Select
+                value={(step.config.balanceTransferType as string) ?? ""}
+                onValueChange={(v) => onUpdate(step.id, { balanceTransferType: v })}
+              >
+                <SelectTrigger><SelectValue placeholder="e.g. base" /></SelectTrigger>
+                <SelectContent>
+                  <TransferTypeItems types={getTransferTypesForEnvironment(undefined)} />
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </>
+      )}
+
       <div className="space-y-2">
         <Label>Operator</Label>
         <Select
@@ -606,8 +728,11 @@ function ConditionConfig({ step, onUpdate }: { step: MockStep; onUpdate: StepCon
         <Input
           value={(step.config.value as string) ?? ""}
           onChange={(e) => onUpdate(step.id, { value: e.target.value })}
-          placeholder="Enter value"
+          placeholder={isBalance ? "e.g. 1000.00" : "Enter value"}
         />
+        {isBalance && (
+          <p className="text-xs text-text-3">The workflow will continue only if the wallet balance meets this condition.</p>
+        )}
       </div>
     </div>
   );
@@ -820,7 +945,7 @@ function SplitStepConfig({ step, onUpdate, context, inherited }: { step: MockSte
                     if (w.addressType === "external") return false;
                     return true;
                   })
-                  .map((w) => <SelectItem key={w.id} value={w.id}><WalletLabel w={w} /></SelectItem>)
+                  .map((w) => <SelectItem key={w.id} value={w.id} textValue={walletTextValue(w)}><WalletLabel w={w} /></SelectItem>)
               ) : (
                 <SelectItem value="__none" disabled>No wallets synced</SelectItem>
               )}
@@ -904,7 +1029,7 @@ function SplitStepConfig({ step, onUpdate, context, inherited }: { step: MockSte
                     return true;
                   })
                   .map((w) => (
-                    <SelectItem key={w.id} value={w.id}><WalletLabel w={w} /></SelectItem>
+                    <SelectItem key={w.id} value={w.id} textValue={walletTextValue(w)}><WalletLabel w={w} /></SelectItem>
                   ))}
               </SelectContent>
             </Select>
@@ -932,17 +1057,16 @@ function SplitStepConfig({ step, onUpdate, context, inherited }: { step: MockSte
 }
 
 function getConfigPanel(step: MockStep, onUpdate: StepConfigProps["onUpdate"], context?: ComposerContext, inherited?: InheritedFields) {
-  const type = step.type as StepType;
-  switch (type) {
+  switch (step.type) {
     case "WHEN":
       return <TriggerConfig step={step} onUpdate={onUpdate} context={context} />;
     case "SWAP":
     case "SEND":
-      return <TransferConfig step={step} onUpdate={onUpdate} context={context} stepType={type} inherited={inherited ?? {}} />;
+      return <TransferConfig step={step} onUpdate={onUpdate} context={context} stepType={step.type as "SWAP" | "SEND"} inherited={inherited ?? {}} />;
     case "SPLIT":
       return <SplitStepConfig step={step} onUpdate={onUpdate} context={context} inherited={inherited ?? {}} />;
     case "IF":
-      return <ConditionConfig step={step} onUpdate={onUpdate} />;
+      return <ConditionConfig step={step} onUpdate={onUpdate} context={context} />;
     case "WAIT":
       return <WaitConfig step={step} onUpdate={onUpdate} />;
     case "APPROVE":

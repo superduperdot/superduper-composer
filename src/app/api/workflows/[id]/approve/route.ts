@@ -46,7 +46,20 @@ export async function POST(
     })
     .where(eq(approvalRequests.id, approval.id));
 
-  // TODO: Phase 3 will send the event to the Cloudflare Workflow instance via sendEvent
+  const [run] = await db
+    .select()
+    .from(workflowRuns)
+    .where(eq(workflowRuns.id, runId))
+    .limit(1);
+
+  if (run?.cfWorkflowInstanceId && env.COMPOSER_ENGINE) {
+    try {
+      const instance = await env.COMPOSER_ENGINE.get(run.cfWorkflowInstanceId);
+      await instance.sendEvent(body.action === "approve" ? "approved" : "rejected");
+    } catch (e) {
+      console.error("Failed to send event to workflow:", e);
+    }
+  }
 
   await writeAuditLog(db, `approval.${body.action}`, {
     resourceType: "approval",

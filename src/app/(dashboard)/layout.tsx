@@ -1,4 +1,8 @@
-import { Sidebar } from "@/components/layout/sidebar";
+"use client";
+
+import dynamic from "next/dynamic";
+
+const Sidebar = dynamic(() => import("@/components/layout/sidebar").then(m => m.Sidebar), { ssr: false });
 
 export default function DashboardLayout({
   children,
@@ -6,10 +10,10 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen bg-bg" suppressHydrationWarning>
       <Sidebar />
       <div className="lg:pl-60">
-        <main className="min-h-screen">{children}</main>
+        <main className="min-h-screen" suppressHydrationWarning>{children}</main>
       </div>
     </div>
   );

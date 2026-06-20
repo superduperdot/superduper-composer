@@ -7,12 +7,13 @@ import { Canvas } from "@/components/composer/canvas";
 import { StepConfig } from "@/components/composer/step-config";
 import { RunDrawer } from "@/components/composer/run-drawer";
 import type { MockStep } from "@/lib/mock-data";
-import type { StepType } from "@/components/composer/step-card";
-import { generateId } from "@/lib/utils";
+
+import { generateId, cn } from "@/lib/utils";
 import { bridgeUIDefinitionToEngine } from "@/lib/workflow/config-bridge";
 import { validateWorkflow, type ValidationResult } from "@/lib/workflow/validate";
+import { PanelLeft, PanelRight, X } from "lucide-react";
 
-const defaultStepLabels: Record<StepType, { label: string; description: string }> = {
+const defaultStepLabels: Record<string, { label: string; description: string }> = {
   WHEN:    { label: "New trigger",       description: "Configure when this workflow runs" },
   IF:      { label: "Check condition",   description: "Continue only if condition is met" },
   WAIT:    { label: "Wait",             description: "Pause before the next step" },
@@ -120,7 +121,7 @@ export default function WorkflowEditorPage({ params }: { params: Promise<{ id: s
     return { test: true, amount: "1.00", value_type: valueType, transfer_type: transferType };
   }
 
-  const handleAddStep = useCallback((type: StepType) => {
+  const handleAddStep = useCallback((type: MockStep["type"]) => {
     const defaults = defaultStepLabels[type];
     const newStep: MockStep = {
       id: generateId(),
@@ -208,7 +209,7 @@ export default function WorkflowEditorPage({ params }: { params: Promise<{ id: s
     } finally {
       setSaving(false);
     }
-  }, [id, name, status, steps]);
+  }, [id, name, status, steps, ctx.wallets]);
 
   const handleTest = useCallback(async () => {
     if (!validation.valid) {
@@ -275,6 +276,8 @@ export default function WorkflowEditorPage({ params }: { params: Promise<{ id: s
 
   const [activateError, setActivateError] = useState<string | null>(null);
   const [activateSuccess, setActivateSuccess] = useState<string | null>(null);
+  const [showPalette, setShowPalette] = useState(false);
+  const [showConfig, setShowConfig] = useState(false);
 
   const handleActivate = useCallback(async () => {
     if (!validation.valid) {
@@ -313,7 +316,7 @@ export default function WorkflowEditorPage({ params }: { params: Promise<{ id: s
 
   if (!loaded) {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex h-screen items-center justify-center" role="status" aria-busy={true} aria-label="Loading workflow">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
       </div>
     );
@@ -332,16 +335,42 @@ export default function WorkflowEditorPage({ params }: { params: Promise<{ id: s
         validation={validation}
       />
 
-      <div className="flex flex-1 overflow-hidden">
-        <div className="w-48 shrink-0">
-          <StepPalette onAddStep={handleAddStep} />
+      <div className="flex flex-1 overflow-hidden relative">
+        {/* Mobile toggle buttons */}
+        <div className="absolute top-2 left-2 z-20 flex gap-1 lg:hidden">
+          <button
+            type="button"
+            onClick={() => { setShowPalette(!showPalette); setShowConfig(false); }}
+            className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-surface-raised border border-border text-text-2 hover:text-text-1"
+            aria-label={showPalette ? "Hide step palette" : "Show step palette"}
+          >
+            {showPalette ? <X className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setShowConfig(!showConfig); setShowPalette(false); }}
+            className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-surface-raised border border-border text-text-2 hover:text-text-1"
+            aria-label={showConfig ? "Hide step config" : "Show step config"}
+          >
+            {showConfig ? <X className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
+          </button>
         </div>
 
+        {/* Palette — always visible on lg+, toggleable overlay on mobile */}
+        <div className={cn(
+          "w-48 shrink-0 bg-surface z-10",
+          "max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:border-r max-lg:border-border max-lg:shadow-lg",
+          showPalette ? "max-lg:block" : "max-lg:hidden",
+        )}>
+          <StepPalette onAddStep={(type) => { handleAddStep(type as MockStep["type"]); setShowPalette(false); }} />
+        </div>
+
+        {/* Canvas — always takes remaining space */}
         <div className="flex-1 bg-bg overflow-hidden">
           <Canvas
             steps={steps}
             selectedStepId={selectedStepId}
-            onSelectStep={setSelectedStepId}
+            onSelectStep={(id) => { setSelectedStepId(id); setShowConfig(true); setShowPalette(false); }}
             onAddStepAt={handleAddStepAt}
             onDeleteStep={handleDeleteStep}
             onMoveStep={handleMoveStep}
@@ -349,7 +378,12 @@ export default function WorkflowEditorPage({ params }: { params: Promise<{ id: s
           />
         </div>
 
-        <div className="w-72 shrink-0">
+        {/* Config — always visible on lg+, toggleable overlay on mobile */}
+        <div className={cn(
+          "w-72 shrink-0 bg-surface z-10",
+          "max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:border-l max-lg:border-border max-lg:shadow-lg",
+          showConfig ? "max-lg:block" : "max-lg:hidden",
+        )}>
           <StepConfig
             step={selectedStep}
             allSteps={steps}
@@ -364,7 +398,7 @@ export default function WorkflowEditorPage({ params }: { params: Promise<{ id: s
 
       {activateError && (
         <div className="border-t border-error/30 bg-error/10 px-4 py-2 flex items-center justify-between">
-          <p className="text-sm text-error">{activateError}</p>
+          <p className="text-sm text-error" role="alert">{activateError}</p>
           <button type="button" onClick={() => setActivateError(null)} className="text-xs text-error/70 hover:text-error">Dismiss</button>
         </div>
       )}

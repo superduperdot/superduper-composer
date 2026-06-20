@@ -32,10 +32,6 @@ export default function LoginPage() {
         return;
       }
 
-      const data = await res.json();
-      if (data.token) {
-        document.cookie = `session=${data.token}; path=/; max-age=86400; samesite=lax`;
-      }
       router.push("/overview");
     } catch {
       setError("Network error. Please try again.");
@@ -58,8 +54,9 @@ export default function LoginPage() {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label>Passphrase</Label>
+            <Label htmlFor="passphrase">Passphrase</Label>
             <Input
+              id="passphrase"
               type="password"
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
@@ -70,7 +67,7 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p className="text-sm text-error">{error}</p>
+            <p className="text-sm text-error" role="alert">{error}</p>
           )}
 
           <Button type="submit" className="w-full" disabled={loading}>

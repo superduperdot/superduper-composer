@@ -3,7 +3,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getDb } from "@/lib/db";
 import { getConfig, writeAuditLog } from "@/lib/db/queries";
 import { verifyPassphrase } from "@/lib/auth/crypto";
-import { createSession } from "@/lib/auth/sessions";
+import { createSession, makeSessionCookie } from "@/lib/auth/sessions";
 import { checkRateLimit, recordAttempt } from "@/lib/auth/rate-limit";
 import { getClientIp } from "@/lib/auth/middleware";
 
@@ -48,5 +48,7 @@ export async function POST(request: Request) {
 
   await writeAuditLog(db, "auth.login", { ipAddress: ip });
 
-  return NextResponse.json({ ok: true, token });
+  const response = NextResponse.json({ ok: true });
+  response.headers.set("Set-Cookie", makeSessionCookie(token));
+  return response;
 }

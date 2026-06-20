@@ -52,7 +52,11 @@ export class BraleApiClient {
           headers["Idempotency-Key"] = opts.idempotencyKey;
         }
 
-        const response = await fetch(`${BASE_URL}${path}`, { ...opts, headers });
+        const response = await fetch(`${BASE_URL}${path}`, {
+          ...opts,
+          headers,
+          signal: AbortSignal.timeout(30_000),
+        });
 
         if (response.status === 429 || response.status >= 500) {
           if (attempt < MAX_RETRIES) {

@@ -9,27 +9,32 @@ export const amountFilterSchema = z.object({
 const walletReceivedFundsTrigger = z.object({
   type: z.literal("wallet.received_funds"),
   walletId: z.string().min(1),
+  connectionId: z.string().optional(),
   filters: amountFilterSchema.optional(),
 });
 
 const depositFiatReceivedTrigger = z.object({
   type: z.literal("deposit.fiat_received"),
   depositAccountId: z.string().min(1),
+  connectionId: z.string().optional(),
   filters: amountFilterSchema.optional(),
 });
 
 const webhookReceivedTrigger = z.object({
   type: z.literal("webhook.received"),
   endpointId: z.string().min(1),
+  connectionId: z.string().optional(),
 });
 
 const scheduleCronTrigger = z.object({
   type: z.literal("schedule.cron"),
   expression: z.string().min(1),
+  connectionId: z.string().optional(),
 });
 
 const manualRunTrigger = z.object({
   type: z.literal("manual.run"),
+  connectionId: z.string().optional(),
 });
 
 export const triggerDefinitionSchema = z.discriminatedUnion("type", [
@@ -75,11 +80,14 @@ export const transferConfigSchema = z.object({
   sourceWalletId: z.string().optional(),
   destinationWalletId: z.string().optional(),
   destinationBankAccountId: z.string().optional(),
+  externalAddress: z.string().optional(),
   sourceValueType: z.string().min(1),
   sourceTransferType: z.string().min(1),
   destValueType: z.string().min(1),
   destTransferType: z.string().min(1),
   amount: amountSchema,
+  wireMemo: z.string().optional(),
+  brandAccountId: z.string().optional(),
 });
 
 export const swapConfigSchema = z.object({
@@ -97,6 +105,8 @@ export const bankPayoutConfigSchema = z.object({
   sourceTransferType: z.string().min(1),
   transferType: z.string().min(1),
   amount: amountSchema,
+  wireMemo: z.string().optional(),
+  brandAccountId: z.string().optional(),
 });
 
 export const createAutomationConfigSchema = z.object({
@@ -105,6 +115,7 @@ export const createAutomationConfigSchema = z.object({
 });
 
 export const splitConfigSchema = z.object({
+  sourceWalletId: z.string().optional(),
   splits: z.array(
     z.object({
       percentage: z.number().min(0).max(100),
@@ -176,5 +187,6 @@ export const guardrailConfigSchema = z.object({
 export const workflowDefinitionSchema = z.object({
   trigger: triggerDefinitionSchema,
   steps: z.array(stepDefinitionSchema).min(1),
-  guardrails: guardrailConfigSchema,
-});
+  guardrails: guardrailConfigSchema.optional(),
+  uiSteps: z.unknown().optional(),
+}).passthrough();

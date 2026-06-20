@@ -20,17 +20,16 @@ export default async function WorkflowRunsPage({ params }: { params: Promise<{ i
 
   return (
     <>
-      <Header title="Workflow Runs" />
-      <div className="p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold text-text-1">Run History</h2>
-            <p className="text-sm text-text-2 mt-1">All runs for this workflow.</p>
-          </div>
+      <Header
+        title="Workflow Runs"
+        description="All runs for this workflow."
+        actions={
           <Link href={`/workflows/${id}`} className="text-sm text-accent hover:underline">
             Back to Editor
           </Link>
-        </div>
+        }
+      />
+      <div className="p-6 space-y-6">
 
         {runs.length === 0 ? (
           <Card>
@@ -46,14 +45,15 @@ export default async function WorkflowRunsPage({ params }: { params: Promise<{ i
           <Card>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
+                <caption className="sr-only">Workflow run history</caption>
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Run ID</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Status</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Trigger</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Started</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Duration</th>
-                    <th className="px-4 py-3 text-left font-medium text-text-2">Error</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Run ID</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Status</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Trigger</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Started</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Duration</th>
+                    <th scope="col" className="px-4 py-3 text-left font-medium text-text-2">Error</th>
                   </tr>
                 </thead>
                 <tbody>

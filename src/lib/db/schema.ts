@@ -168,6 +168,28 @@ export const idempotencyKeys = sqliteTable("idempotency_keys", {
   createdAt: text("created_at").notNull(),
 });
 
+// ── Transfer cache ───────────────────────────────────────────────────
+
+export const transfers = sqliteTable("transfers", {
+  id: text("id").primaryKey(),
+  connectionId: text("connection_id").notNull(),
+  braleAccountId: text("brale_account_id").notNull(),
+  status: text("status").notNull(),
+  amountValue: text("amount_value").notNull(),
+  amountCurrency: text("amount_currency").notNull(),
+  sourceJson: text("source_json").notNull(),
+  destinationJson: text("destination_json").notNull(),
+  automationId: text("automation_id"),
+  note: text("note"),
+  failure: text("failure"),
+  composerRunId: text("composer_run_id"),
+  composerWorkflowId: text("composer_workflow_id"),
+  composerStepType: text("composer_step_type"),
+  braleCreatedAt: text("brale_created_at").notNull(),
+  braleUpdatedAt: text("brale_updated_at").notNull(),
+  syncedAt: text("synced_at").notNull(),
+});
+
 // ── Ops tables ────────────────────────────────────────────────────────
 
 export const auditLog = sqliteTable("audit_log", {

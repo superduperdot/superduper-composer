@@ -6,6 +6,8 @@ import { eq } from "drizzle-orm";
 import { createClientForConnection } from "@/lib/brale/client";
 import { encrypt } from "@/lib/auth/crypto";
 import { writeAuditLog } from "@/lib/db/queries";
+import { requireAuth } from "@/lib/auth/middleware";
+import { workflowDefinitionSchema } from "@/lib/workflow/schema";
 
 /**
  * POST /api/workflows/[id]/activate
@@ -21,6 +23,8 @@ export async function POST(
 ) {
   const { id } = await params;
   const { env } = await getCloudflareContext({ async: true });
+  const authError = await requireAuth(req, env.DB);
+  if (authError) return authError;
   const db = getDb(env.DB);
 
   const [wf] = await db.select().from(workflows).where(eq(workflows.id, id)).limit(1);
@@ -40,7 +44,7 @@ export async function POST(
     await db.update(workflows).set({ name: body.name }).where(eq(workflows.id, id));
   }
 
-  // Parse the definition to find the trigger
+  // Parse and validate the definition
   let trigger: Record<string, unknown> | null = null;
   if (wf.activeVersionId) {
     const [ver] = await db
@@ -51,6 +55,14 @@ export async function POST(
     if (ver?.definitionJson) {
       try {
         const def = JSON.parse(ver.definitionJson);
+
+        const validationResult = workflowDefinitionSchema.safeParse(def);
+        if (!validationResult.success) {
+          return NextResponse.json(
+            { error: "Invalid workflow definition", issues: validationResult.error.issues },
+            { status: 400 },
+          );
+        }
         // Find the WHEN step's config
         const whenStep = (def.steps ?? []).find(
           (s: { type?: string }) => s.type === "when" || s.type === "WHEN",

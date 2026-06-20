@@ -9,15 +9,18 @@
  */
 
 import { getDb } from "@/lib/db";
-import { workflowRuns, workflowStepRuns, workflowRunEvents, wallets as walletsTable } from "@/lib/db/schema";
+import { workflowRuns, workflowStepRuns, workflowRunEvents, wallets as walletsTable, connections } from "@/lib/db/schema";
 import { getWorkflowVersion, writeAuditLog } from "@/lib/db/queries";
 import { createClientForConnection } from "@/lib/brale/client";
 import { resolveWallet, resolveBankAccount } from "@/lib/brale/resolve";
+import { persistTransfer } from "@/lib/brale/persist-transfer";
 import { generateId } from "@/lib/utils";
 import { eq } from "drizzle-orm";
+import { checkGuardrails } from "./guardrails";
 import type {
   WorkflowDefinition,
   StepDefinition,
+  GuardrailConfig,
   TransferConfig,
   SwapConfig,
   BankPayoutConfig,
@@ -29,6 +32,41 @@ import type {
   CreateAutomationConfig,
   EmailSendConfig,
 } from "./types";
+
+function isPrivateUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return true;
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return true;
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+
+  if (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "0.0.0.0" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  ) {
+    return true;
+  }
+
+  const parts = hostname.split(".");
+  if (parts.length === 4 && parts.every((p) => /^\d+$/.test(p))) {
+    const octets = parts.map(Number);
+    if (octets[0] === 10) return true;
+    if (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) return true;
+    if (octets[0] === 192 && octets[1] === 168) return true;
+  }
+
+  return false;
+}
 
 export interface EnginePayload {
   workflowId: string;
@@ -76,6 +114,8 @@ export async function executeWorkflow(
   await logEvent(db, runId, null, "run.context", `Trigger payload: ${JSON.stringify(triggerPayload ?? {})}`);
   await logEvent(db, runId, null, "run.plan", `Workflow has ${version.steps.length} steps to execute`);
 
+  const guardrails = version.guardrails ?? {};
+
   try {
     for (let i = 0; i < version.steps.length; i++) {
       const stepDef = version.steps[i];
@@ -88,6 +128,8 @@ export async function executeWorkflow(
         stepRunner,
         stepDef,
         runId,
+        workflowId,
+        guardrails,
         context,
       );
       const stepMs = Date.now() - stepStart;
@@ -144,6 +186,8 @@ async function executeStep(
   stepRunner: StepRunner,
   stepDef: StepDefinition,
   runId: string,
+  workflowId: string,
+  guardrails: GuardrailConfig,
   context: ExecutionContext,
 ): Promise<boolean> {
   const stepRunId = generateId();
@@ -163,6 +207,23 @@ async function executeStep(
   await logEvent(db, runId, stepRunId, "step.started", `Step started: ${stepDef.label}`);
 
   try {
+    // Enforce guardrails before money-moving steps
+    const moneyMovingSteps: string[] = ["brale.transfer", "brale.swap", "brale.bank_payout", "split"];
+    if (moneyMovingSteps.includes(stepDef.type)) {
+      const violations = await checkGuardrails(
+        db,
+        workflowId,
+        runId,
+        stepDef,
+        guardrails,
+        context.triggerPayload,
+      );
+      if (violations.length > 0) {
+        const details = violations.map((v) => `[${v.rule}] ${v.message}`).join("; ");
+        throw new Error(`Guardrail violated: ${details}`);
+      }
+    }
+
     switch (stepDef.type) {
       case "condition": {
         const config = stepDef.config as ConditionConfig;
@@ -197,6 +258,9 @@ async function executeStep(
         const config = stepDef.config as TransferConfig;
         const connectionId = stepDef.connectionId;
         if (!connectionId) throw new Error("Transfer step requires a connection");
+
+        const [connRow] = await db.select({ braleAccountId: connections.braleAccountId }).from(connections).where(eq(connections.id, connectionId)).limit(1);
+        const acctId = connRow?.braleAccountId ?? "";
 
         await logEvent(db, runId, stepRunId, "step.detail", `Connection: ${connectionId}`);
 
@@ -268,6 +332,8 @@ async function executeStep(
           })
           .where(eq(workflowStepRuns.id, stepRunId));
 
+        await persistTransfer(db, result, connectionId, acctId, { runId, workflowId, stepType: stepDef.type });
+
         context.stepOutputs[stepDef.id] = result;
         await logEvent(db, runId, stepRunId, "step.completed", `Transfer created: ${result.id} | status: ${result.status ?? "submitted"}`);
         return true;
@@ -277,6 +343,9 @@ async function executeStep(
         const config = stepDef.config as SwapConfig;
         const connectionId = stepDef.connectionId;
         if (!connectionId) throw new Error("Swap step requires a connection");
+
+        const [swapConnRow] = await db.select({ braleAccountId: connections.braleAccountId }).from(connections).where(eq(connections.id, connectionId)).limit(1);
+        const swapAcctId = swapConnRow?.braleAccountId ?? "";
 
         await logEvent(db, runId, stepRunId, "step.detail", `Swap ${config.fromValueType} → ${config.toValueType} on ${config.transferType} | amount: ${config.amount.value} ${config.amount.currency}`);
 
@@ -329,6 +398,8 @@ async function executeStep(
           })
           .where(eq(workflowStepRuns.id, stepRunId));
 
+        await persistTransfer(db, result, connectionId, swapAcctId, { runId, workflowId, stepType: stepDef.type });
+
         context.stepOutputs[stepDef.id] = result;
         await logEvent(db, runId, stepRunId, "step.completed", `Swap created: ${result.id} | ${config.fromValueType} → ${config.toValueType} | status: ${result.status ?? "submitted"}`);
         return true;
@@ -338,6 +409,9 @@ async function executeStep(
         const config = stepDef.config as BankPayoutConfig;
         const connectionId = stepDef.connectionId;
         if (!connectionId) throw new Error("Bank payout step requires a connection");
+
+        const [payoutConnRow] = await db.select({ braleAccountId: connections.braleAccountId }).from(connections).where(eq(connections.id, connectionId)).limit(1);
+        const payoutAcctId = payoutConnRow?.braleAccountId ?? "";
 
         await logEvent(db, runId, stepRunId, "step.detail", `Bank payout: ${config.amount.value} ${config.amount.currency} via ${config.transferType}${config.wireMemo ? ` (memo: ${config.wireMemo})` : ""}`);
 
@@ -399,6 +473,8 @@ async function executeStep(
           })
           .where(eq(workflowStepRuns.id, stepRunId));
 
+        await persistTransfer(db, result, connectionId, payoutAcctId, { runId, workflowId, stepType: stepDef.type });
+
         context.stepOutputs[stepDef.id] = result;
         await logEvent(db, runId, stepRunId, "step.completed", `Payout created: ${result.id} | ${config.amount.value} ${config.amount.currency} via ${config.transferType} | status: ${result.status ?? "submitted"}`);
         return true;
@@ -431,6 +507,14 @@ async function executeStep(
 
       case "webhook.send": {
         const config = stepDef.config as WebhookSendConfig;
+
+        if (isPrivateUrl(config.url)) {
+          throw Object.assign(
+            new Error("SSRF blocked: URL targets a private or local address"),
+            { code: "ssrf_blocked" },
+          );
+        }
+
         const payload = {
           workflow_run_id: runId,
           step_id: stepDef.id,
@@ -463,6 +547,9 @@ async function executeStep(
         const config = stepDef.config as SplitConfig;
         const connectionId = stepDef.connectionId;
         if (!connectionId) throw new Error("Split step requires a connection");
+
+        const [splitConnRow] = await db.select({ braleAccountId: connections.braleAccountId }).from(connections).where(eq(connections.id, connectionId)).limit(1);
+        const splitAcctId = splitConnRow?.braleAccountId ?? "";
 
         const triggerAmount = parseFloat(
           String((context.triggerPayload as Record<string, unknown>).amount ?? "0"),
@@ -560,6 +647,10 @@ async function executeStep(
             completedAt: new Date().toISOString(),
           })
           .where(eq(workflowStepRuns.id, stepRunId));
+
+        for (const r of results as { label: string; transfer: import("@/lib/brale/types").BraleTransfer }[]) {
+          await persistTransfer(db, r.transfer, connectionId, splitAcctId, { runId, workflowId, stepType: stepDef.type });
+        }
 
         context.stepOutputs[stepDef.id] = results;
         await logEvent(db, runId, stepRunId, "step.completed", `Split into ${results.length} transfers — IDs: ${results.map((r: { transfer: { id: string } }) => r.transfer.id).join(", ")}`);

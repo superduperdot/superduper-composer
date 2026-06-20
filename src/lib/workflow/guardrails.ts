@@ -15,6 +15,7 @@ export interface GuardrailViolation {
 
 /**
  * Check guardrails before executing a step. Returns violations if any.
+ * For split steps, pass triggerPayload so the amount can be derived from it.
  */
 export async function checkGuardrails(
   db: Database,
@@ -22,57 +23,58 @@ export async function checkGuardrails(
   runId: string,
   stepDef: StepDefinition,
   guardrails: GuardrailConfig,
+  triggerPayload?: Record<string, unknown>,
 ): Promise<GuardrailViolation[]> {
   const violations: GuardrailViolation[] = [];
 
-  const amount = extractAmount(stepDef);
-  if (!amount) return violations;
+  const amount = extractAmount(stepDef, triggerPayload);
 
-  // Max amount per run
-  if (guardrails.maxAmountPerRun) {
-    const maxPerRun = parseFloat(guardrails.maxAmountPerRun);
-    if (amount > maxPerRun) {
-      violations.push({
-        rule: "maxAmountPerRun",
-        message: `Amount $${amount} exceeds per-run limit of $${maxPerRun}`,
-      });
-    }
-  }
-
-  // Max amount per day
-  if (guardrails.maxAmountPerDay) {
-    const maxPerDay = parseFloat(guardrails.maxAmountPerDay);
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
-
-    const dayRuns = await db
-      .select()
-      .from(workflowStepRuns)
-      .innerJoin(workflowRuns, eq(workflowStepRuns.runId, workflowRuns.id))
-      .where(
-        and(
-          eq(workflowRuns.workflowId, workflowId),
-          gt(workflowStepRuns.startedAt, dayStart.toISOString()),
-        ),
-      );
-
-    let dayTotal = 0;
-    for (const { workflow_step_runs } of dayRuns) {
-      if (workflow_step_runs.outputJson) {
-        try {
-          const output = JSON.parse(workflow_step_runs.outputJson);
-          dayTotal += parseFloat(output?.amount?.value ?? "0");
-        } catch {
-          // skip
-        }
+  // Amount-based checks only apply when we can determine a numeric amount
+  if (amount !== null) {
+    if (guardrails.maxAmountPerRun) {
+      const maxPerRun = parseFloat(guardrails.maxAmountPerRun);
+      if (amount > maxPerRun) {
+        violations.push({
+          rule: "maxAmountPerRun",
+          message: `Amount $${amount} exceeds per-run limit of $${maxPerRun}`,
+        });
       }
     }
 
-    if (dayTotal + amount > maxPerDay) {
-      violations.push({
-        rule: "maxAmountPerDay",
-        message: `Daily total $${dayTotal + amount} would exceed limit of $${maxPerDay} (already used: $${dayTotal})`,
-      });
+    if (guardrails.maxAmountPerDay) {
+      const maxPerDay = parseFloat(guardrails.maxAmountPerDay);
+      const dayStart = new Date();
+      dayStart.setHours(0, 0, 0, 0);
+
+      const dayRuns = await db
+        .select()
+        .from(workflowStepRuns)
+        .innerJoin(workflowRuns, eq(workflowStepRuns.runId, workflowRuns.id))
+        .where(
+          and(
+            eq(workflowRuns.workflowId, workflowId),
+            gt(workflowStepRuns.startedAt, dayStart.toISOString()),
+          ),
+        );
+
+      let dayTotal = 0;
+      for (const { workflow_step_runs } of dayRuns) {
+        if (workflow_step_runs.outputJson) {
+          try {
+            const output = JSON.parse(workflow_step_runs.outputJson);
+            dayTotal += parseFloat(output?.amount?.value ?? "0");
+          } catch {
+            // skip
+          }
+        }
+      }
+
+      if (dayTotal + amount > maxPerDay) {
+        violations.push({
+          rule: "maxAmountPerDay",
+          message: `Daily total $${dayTotal + amount} would exceed limit of $${maxPerDay} (already used: $${dayTotal})`,
+        });
+      }
     }
   }
 
@@ -105,10 +107,17 @@ export async function checkGuardrails(
   return violations;
 }
 
-function extractAmount(stepDef: StepDefinition): number | null {
+function extractAmount(stepDef: StepDefinition, triggerPayload?: Record<string, unknown>): number | null {
   const config = stepDef.config as Record<string, unknown>;
   const amount = config.amount as { value?: string } | undefined;
   if (amount?.value) return parseFloat(amount.value);
+
+  // Split steps derive their total amount from triggerPayload
+  if (stepDef.type === "split" && triggerPayload) {
+    const triggerAmount = parseFloat(String(triggerPayload.amount ?? "0"));
+    if (triggerAmount > 0) return triggerAmount;
+  }
+
   return null;
 }
 

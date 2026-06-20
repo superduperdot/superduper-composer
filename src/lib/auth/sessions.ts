@@ -1,8 +1,17 @@
-import { eq, and, lt } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
 import { sessions } from "@/lib/db/schema";
 import type { Database } from "@/lib/db";
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const SESSION_MAX_AGE = 86400; // 24 hours in seconds
+
+export function makeSessionCookie(token: string): string {
+  return `session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_MAX_AGE}`;
+}
+
+export function makeClearSessionCookie(): string {
+  return `session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0`;
+}
 
 export async function createSession(db: Database): Promise<string> {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -41,6 +50,8 @@ export async function validateSession(db: Database, token: string | null): Promi
     .update(sessions)
     .set({ lastUsed: new Date().toISOString() })
     .where(eq(sessions.token, token));
+
+  if (Math.random() < 0.01) deleteExpiredSessions(db).catch(() => {});
 
   return true;
 }

@@ -5,6 +5,7 @@ import { webhookEndpoints, workflows, workflowVersions, workflowRuns } from "@/l
 import { eq } from "drizzle-orm";
 import { generateId } from "@/lib/utils";
 import { writeAuditLog } from "@/lib/db/queries";
+import { decrypt } from "@/lib/auth/crypto";
 
 export async function POST(
   request: Request,
@@ -26,6 +27,39 @@ export async function POST(
   }
 
   const body = await request.text();
+
+  if (endpoint.signingSecretEncrypted) {
+    const encryptionKey = env.ENCRYPTION_KEY;
+    const signingSecret = await decrypt(endpoint.signingSecretEncrypted, encryptionKey);
+
+    const signatureHeader = request.headers.get("x-webhook-signature");
+    if (!signatureHeader) {
+      return NextResponse.json({ error: "Missing signature" }, { status: 401 });
+    }
+
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(signingSecret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(body));
+    const expectedHex = Array.from(new Uint8Array(mac), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+
+    let mismatch = expectedHex.length !== signatureHeader.length;
+    for (let i = 0; i < expectedHex.length; i++) {
+      if (expectedHex.charCodeAt(i) !== (signatureHeader.charCodeAt(i) ?? 0)) {
+        mismatch = true;
+      }
+    }
+    if (mismatch) {
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+    }
+  }
 
   // Find the associated workflow
   const [wf] = await db
@@ -57,7 +91,39 @@ export async function POST(
     detail: `Triggered via inbound webhook ${endpoint.pathToken.slice(0, 8)}`,
   });
 
-  // TODO: Phase 3 will trigger the Cloudflare Workflow instance here
+  let triggerPayload: Record<string, unknown> = {};
+  try {
+    triggerPayload = JSON.parse(body);
+  } catch {
+    // non-JSON body — pass empty payload
+  }
+
+  if (env.TRIGGER_QUEUE) {
+    await env.TRIGGER_QUEUE.send({
+      runId,
+      workflowId: wf.id,
+      versionId: wf.activeVersionId,
+      triggerPayload,
+    });
+  } else if (env.COMPOSER_ENGINE) {
+    try {
+      const instance = await env.COMPOSER_ENGINE.create({
+        id: runId,
+        params: {
+          workflowId: wf.id,
+          versionId: wf.activeVersionId,
+          runId,
+          triggerPayload,
+        },
+      });
+      await db
+        .update(workflowRuns)
+        .set({ cfWorkflowInstanceId: instance.id })
+        .where(eq(workflowRuns.id, runId));
+    } catch (e) {
+      console.error("Failed to start workflow:", e);
+    }
+  }
 
   return NextResponse.json({ ok: true, runId });
 }

@@ -8,6 +8,20 @@
       "when": 1781715976350,
       "tag": "0000_rare_terrax",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1781716000000,
+      "tag": "0001_add_wallet_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1781912451948,
+      "tag": "0002_bent_jetstream",
+      "breakpoints": true
     }
   ]
 }

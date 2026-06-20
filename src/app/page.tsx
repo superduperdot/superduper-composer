@@ -18,23 +18,10 @@ export default function RootPage() {
           return;
         }
 
-        // Check if we have a valid session cookie
-        const cookie = document.cookie
-          .split("; ")
-          .find((c) => c.startsWith("session="));
-        const token = cookie?.split("=")[1];
+        const sessionRes = await fetch("/api/auth/session");
+        const { authenticated } = await sessionRes.json();
 
-        if (!token) {
-          router.replace("/login");
-          return;
-        }
-
-        // Validate session by hitting a protected endpoint
-        const authRes = await fetch("/api/accounts", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (authRes.ok) {
+        if (authenticated) {
           router.replace("/overview");
         } else {
           router.replace("/login");
@@ -52,7 +39,7 @@ export default function RootPage() {
   if (!checking) return null;
 
   return (
-    <div className="flex min-h-screen items-center justify-center">
+    <div className="flex min-h-screen items-center justify-center" role="status" aria-busy={true} aria-label="Loading">
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
     </div>
   );

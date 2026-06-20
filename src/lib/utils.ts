@@ -36,3 +36,23 @@ export function timeAgo(date: string | Date): string {
   if (days < 30) return `${days}d ago`;
   return new Date(date).toLocaleDateString();
 }
+
+const EXPLORER_MAP: Record<string, { url: string; label: string }> = {
+  solana: { url: "https://explorer.solana.com/tx/", label: "Solana Explorer" },
+  solana_devnet: { url: "https://explorer.solana.com/tx/", label: "Solana Explorer (Devnet)" },
+  base: { url: "https://basescan.org/tx/", label: "BaseScan" },
+  base_sepolia: { url: "https://sepolia.basescan.org/tx/", label: "BaseScan (Sepolia)" },
+  ethereum: { url: "https://etherscan.io/tx/", label: "Etherscan" },
+  sepolia: { url: "https://sepolia.etherscan.io/tx/", label: "Etherscan (Sepolia)" },
+  polygon: { url: "https://polygonscan.com/tx/", label: "PolygonScan" },
+  amoy: { url: "https://amoy.polygonscan.com/tx/", label: "PolygonScan (Amoy)" },
+  avalanche: { url: "https://snowtrace.io/tx/", label: "Snowtrace" },
+  fuji: { url: "https://testnet.snowtrace.io/tx/", label: "Snowtrace (Fuji)" },
+};
+
+export function getExplorerUrl(transferType: string, txHash: string): { url: string; label: string } | null {
+  const explorer = EXPLORER_MAP[transferType];
+  if (!explorer || !txHash) return null;
+  const suffix = transferType === "solana_devnet" ? "?cluster=devnet" : "";
+  return { url: `${explorer.url}${txHash}${suffix}`, label: explorer.label };
+}

@@ -59,10 +59,6 @@ export default function SetupPage() {
         return;
       }
 
-      const data = await res.json();
-      if (data.token) {
-        document.cookie = `session=${data.token}; path=/; max-age=86400; samesite=lax`;
-      }
       router.push("/overview");
     } catch {
       setError("Network error. Please try again.");
@@ -85,8 +81,9 @@ export default function SetupPage() {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label>Passphrase</Label>
+            <Label htmlFor="passphrase">Passphrase</Label>
             <Input
+              id="passphrase"
               type="password"
               value={form.passphrase}
               onChange={(e) => update("passphrase", e.target.value)}
@@ -95,8 +92,9 @@ export default function SetupPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label>Confirm Passphrase</Label>
+            <Label htmlFor="passphraseConfirm">Confirm Passphrase</Label>
             <Input
+              id="passphraseConfirm"
               type="password"
               value={form.passphraseConfirm}
               onChange={(e) => update("passphraseConfirm", e.target.value)}
@@ -108,8 +106,9 @@ export default function SetupPage() {
           <div className="h-px bg-border" />
 
           <div className="space-y-2">
-            <Label>Connection Name</Label>
+            <Label htmlFor="connectionName">Connection Name</Label>
             <Input
+              id="connectionName"
               value={form.connectionName}
               onChange={(e) => update("connectionName", e.target.value)}
               placeholder="My Brale Account"
@@ -117,8 +116,9 @@ export default function SetupPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label>Brale Client ID</Label>
+            <Label htmlFor="clientId">Brale Client ID</Label>
             <Input
+              id="clientId"
               value={form.clientId}
               onChange={(e) => update("clientId", e.target.value)}
               placeholder="brale_client_..."
@@ -126,8 +126,9 @@ export default function SetupPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label>Brale Client Secret</Label>
+            <Label htmlFor="clientSecret">Brale Client Secret</Label>
             <Input
+              id="clientSecret"
               type="password"
               value={form.clientSecret}
               onChange={(e) => update("clientSecret", e.target.value)}
@@ -149,7 +150,7 @@ export default function SetupPage() {
           </div>
 
           {error && (
-            <p className="text-sm text-error">{error}</p>
+            <p className="text-sm text-error" role="alert">{error}</p>
           )}
 
           <Button type="submit" className="w-full" disabled={loading}>
